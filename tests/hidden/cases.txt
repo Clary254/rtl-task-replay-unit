@@ -6,6 +6,10 @@ late-ack-after-rewind
 stale-behind-base
 nak-frees-prefix
 reset-mid-flight
+long-wrap
+double-nak
+full-feedback-held
+random-stall
 random-1
 random-2
 random-3
