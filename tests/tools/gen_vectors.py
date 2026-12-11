@@ -221,6 +221,77 @@ def hidden():
     k.step(r=1)
     c["reset-mid-flight"] = k
 
+
+    # 48 packets with timely cumulative ACKs and a mixed link: sequence numbers wrap several times.
+    k = Case()
+    g = lcg(4242)
+    sent_total = 0
+    while sent_total < 48:
+        a = next(g)
+        r = 1 if (a & 3) != 0 else 0
+        k.step(v=1, d=(a >> 8) & 0xFF, r=r)
+        if k.m.occ() >= 2 and ((a >> 4) & 1):
+            k.step(r=r, fv=1, nak=0, fs=k.m.send & 7)
+        sent_total = sent_total + 1
+    for _ in range(8):
+        k.step(r=1, fv=1, nak=0, fs=k.m.send & 7)
+    c["long-wrap"] = k
+
+    # Second NAK arrives before the replay from the first one has finished.
+    k = Case()
+    for i in range(4):
+        k.step(v=1, d=0x11 * (i + 1), r=1)
+    k.step(r=0, fv=1, nak=1, fs=0)
+    k.step(r=1)
+    k.step(r=1)                           # replayed 0 and 1, send=2
+    k.step(r=1, fv=1, nak=1, fs=1)        # second NAK while replaying: base=1, send=1
+    k.step(r=1)
+    k.step(r=1)
+    k.step(r=1)
+    k.step(r=1)
+    k.step(r=1, fv=1, nak=0, fs=4)
+    k.step(r=1)
+    c["double-nak"] = k
+
+    # Full unit with the producer holding in_valid: feedback frees entries one step at a time.
+    k = Case()
+    for i in range(4):
+        k.step(v=1, d=0xB0 + i, r=0)
+    k.step(v=1, d=0xBA, r=0)               # full, rejected
+    k.step(v=1, d=0xBB, r=1)               # still full, tx 0
+    k.step(v=1, d=0xBC, r=1, fv=1, nak=0, fs=1)   # ACK frees one, byte still refused this edge
+    k.step(v=1, d=0xBD, r=1)               # accepted into the freed slot
+    k.step(v=1, d=0xBE, r=1, fv=1, nak=1, fs=2)   # NAK while full: frees, rewinds, still refused
+    k.step(v=1, d=0xBF, r=1)
+    k.step(v=1, d=0xC1, r=1)
+    k.step(v=1, d=0xC2, r=1, fv=1, nak=0, fs=7)   # fs out of range: drop
+    for _ in range(5):
+        k.step(v=1, d=0xC3, r=1, fv=1, nak=0, fs=k.m.send & 7)
+    c["full-feedback-held"] = k
+
+    # Constrained random with a mostly stalled link and heavy feedback.
+    g = lcg(77777)
+    k = Case()
+    for _ in range(500):
+        a = next(g)
+        v = 1 if (a & 1) else 0
+        r = 1 if ((a >> 1) % 10) < 3 else 0       # about 30 percent ready
+        d = (a >> 4) & 0xFF
+        m = k.m
+        f = (a >> 12) & 3
+        if f == 0:
+            fv = 0; nak = 0; fs = 0
+        else:
+            fv = 1
+            nak = 1 if ((a >> 14) & 3) == 0 else 0
+            if ((a >> 16) & 7) == 0:
+                fs = (a >> 19) & 7
+            else:
+                span = (m.send - m.base) & 7
+                fs = (m.base + ((a >> 19) % (span + 1))) & 7
+        k.step(v=v, d=d, r=r, fv=fv, nak=nak, fs=fs)
+    c["random-stall"] = k
+
     # Constrained random, mixture of legal, stale and absent feedback; several seeds.
     for idx, seed in enumerate((1, 20260101, 987654321, 31337), start=1):
         g = lcg(seed)
