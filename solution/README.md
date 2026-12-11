@@ -8,6 +8,6 @@ The unit keeps three modulo-8 counters (`base`, `send`, `tail`) and a four-entry
 
 Memory writes use `tail[1:0]`, which can never alias a live entry because a write only happens when `occupancy < 4`.
 
-From the task root run `./tests/run.sh all ./solution`. Expected: all 15 cases pass. The `solution` directory holds the complete single-file candidate tree.
+From the task root run `./tests/run.sh all ./solution`. Expected: all 19 cases pass (3 visible, 16 hidden). The `solution` directory holds the complete single-file candidate tree.
 
 `tests/tools/gen_vectors.py` is the developer-time generator for every `.vec` file. It contains an independent Python model of the unit, and the random cases use a fixed-seed LCG, so the vectors regenerate byte for byte with `python3 tests/tools/gen_vectors.py tests`. It is not run by `run.sh`.
