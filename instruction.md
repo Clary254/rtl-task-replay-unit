@@ -52,6 +52,20 @@ Rules are evaluated against the state before the edge.
 
 Feedback with `fb_seq == base` is in range and is a no-op for an ACK; for a NAK it restarts transmission from `base`. Feedback with `fb_seq == send` is in range; a NAK with `fb_seq == send` therefore cancels the increment from rule 3 at that edge.
 
+### Worked example of the range check
+
+Suppose `base = 6`, `send = 1` and `tail = 2`. The packets with sequence numbers 6, 7, 0 are transmitted and unacknowledged, so `sent = (1 - 6) mod 8 = 3` and `occupancy = (2 - 6) mod 8 = 4`.
+
+| `fb_seq` | `(fb_seq - base) mod 8` | In range? | Effect of an ACK |
+| --- | --- | --- | --- |
+| 6 | 0 | yes | no change |
+| 7 | 1 | yes | `base` becomes 7 |
+| 1 | 3 | yes | `base` becomes 1, everything transmitted is freed |
+| 2 | 4 | no | ignored, `fb_drop` set |
+| 5 | 7 | no | ignored, `fb_drop` set |
+
+Comparing the raw values `fb_seq >= base && fb_seq <= send` would reject 7, 0 and 1 here, because the window crosses the 7 to 0 wrap.
+
 ## Checking
 
 Run `./tests/run.sh visible ./starter` from the task root with Icarus Verilog (`iverilog -g2012`). The bench drives one vector row per rising edge and prints `PASS` or `FAIL` for each case. It checks `in_ready`, `tx_valid`, `tx_data` and `tx_seq` just before each edge with that edge's inputs applied, and `occupancy` and `fb_drop` just after it and across the falling clock edge. Use `./tests/run.sh visible <dir>` against your own candidate directory, which must contain `src/replay_unit.sv`. Submit synthesizable SystemVerilog that compiles offline with the pinned tools in `environment/Dockerfile`. Hidden cases cover sequence wraparound, a full unit, stalled links, replays that cross the wrap point, stale feedback and reset in flight.
