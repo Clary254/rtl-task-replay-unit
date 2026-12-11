@@ -16,3 +16,7 @@ Run from the repository root in a bash shell with Icarus Verilog 11.0 installed.
 - ./tests/run.sh visible ./starter
 - ./tests/run.sh all ./solution
 - ./tests/run.sh all ./controls/naive-compare
+
+## Notes
+
+The tests/hidden folder and the solution folder are the answer key. Keep this repository private.
